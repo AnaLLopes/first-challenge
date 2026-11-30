@@ -1,247 +1,187 @@
-# TokenWise (MVP)
+# Data centers e água
 
-Sistema de recomendação de configurações de IA com foco em eficiência, redução de custos e sustentabilidade.
+Quanto um data center pesa na água de uma cidade, e o que uma cidade precisa saber antes de receber um.
 
-**Objetivo**
-O TokenWise analisa uma demanda antes de sua execução e recomenda, entre configurações previamente avaliadas, uma alternativa econômica com probabilidade suficiente de atender aos critérios de qualidade definidos pelo projeto.
+Challenge 1 · Residência em IA · Instituto Eldorado
+Squad: Alan, Ana, Antonio, Charles, Gabriel e Marla · Entrega: 18/12/2026
 
-O componente de recomendação utiliza Machine Learning tradicional, sem LLM. LLMs podem ser utilizados na coleta experimental, em tarefas auxiliares e, opcionalmente, na execução da configuração escolhida pelo usuário.
+> Status: projeto em construção. Os itens marcados com **[a confirmar]** dependem de validação da equipe ou dos mentores.
 
-**Escopo do MVP**
-A primeira versão comparará duas configurações:
+## Contexto
 
-Configuração A: alternativa econômica.
+Data centers de IA consomem água, principalmente no resfriamento, e as cidades costumam aprová-los sem saber quanto. Em The Dalles (Oregon, EUA), onde o Google opera três campi, a participação do Google na água da cidade cresceu de cerca de 12% (2012) para cerca de um terço (2024), segundo reportagem da OPB com registros da cidade.
 
-Configuração B: alternativa de referência.
+Em Eldorado do Sul (RS), a Scala Data Centers prevê a Scala AI City, com capacidade planejada em fases. Não há medição pública de água nesse caso.
 
-Cada configuração será identificada pelo modelo, provedor e parâmetros utilizados. Essas definições serão registradas na documentação dos experimentos.
+## Pergunta essencial e objetivo
 
-O problema inicial de ML será:
+**Pergunta essencial:** como a instalação de data centers afeta o uso de água de uma cidade, e como estimar esse impacto antes de um novo data center ser construído?
 
-Dada uma demanda, prever se a configuração econômica será suficiente para produzir uma resposta aceitável.
+**Pergunta-guia do ML:** dado o clima do mês e a capacidade em operação, quanta água por unidade de energia o data center vai consumir?
 
-A recomendação considerará qualidade e custo. Uma resposta mais curta ou com menos tokens não será considerada melhor se deixar de cumprir a tarefa.
+**Objetivo:** até 18/12/2026, entregar um modelo de ML validado que estime a intensidade hídrica (WUE) de um data center a partir do clima e da tecnologia de resfriamento, e aplicá-lo em cenários para Eldorado do Sul.
 
-**Funcionamento previsto**
-O usuário informa uma demanda.
+Big Idea: meio ambiente e tecnologia, o custo hídrico da infraestrutura da IA.
 
-O sistema extrai características do texto.
+## Restrições do desafio
 
-Um classificador de ML estima a probabilidade de a configuração econômica ser suficiente.
+- O componente que aprende é ML tradicional, sem LLM. LLMs podem ser usados como apoio ao desenvolvimento, não como modelo do projeto.
+- Dados próprios ou de terceiros, com refinamento da equipe. Todas as fontes são públicas.
+- Equipe de seis pessoas e prazo de entrega em 18/12/2026.
 
-Uma política de decisão utiliza essa previsão para recomendar uma configuração.
+## O alvo do modelo: WUE
 
-A interface apresenta a recomendação e suas limitações.
+WUE (Water Usage Effectiveness) é a água usada pelo data center, em litros, dividida pela energia entregue aos equipamentos de TI, em kWh (ISO/IEC 30134-9). Quanto menor, mais eficiente.
 
-Opcionalmente, o usuário pode executar a demanda pela API disponível.
+Com o WUE, o consumo de água fica comparável entre locais de tamanhos diferentes e pode ser convertido em volume:
 
-Quando a confiança for insuficiente, o sistema poderá recomendar a configuração de referência por precaução. Essa indicação não representa garantia de correção.
+`água (m³/dia) = WUE (L/kWh) × carga de TI (MW) × 24`
 
-**Construção do dataset**
-O dataset será produzido a partir de demandas próprias e/ou fontes públicas submetidas a refinamento da equipe.
+Definições adotadas **[a confirmar com os mentores]**:
 
-O refinamento incluirá:
+- Usamos o **WUE de site**, que conta só a água usada no local. A água consumida para gerar a eletricidade fica fora e é declarada como limitação.
+- Nos nossos dados o WUE não é medido. Usamos um **WUE aproximado**: água medida nos hidrômetros dividida por uma energia estimada a partir de MW (Epoch AI) e de um fator de carga presumido.
 
-Seleção e documentação das fontes e licenças.
+### Estrutura do modelo em duas camadas
 
-Limpeza, deduplicação e agrupamento de demandas semelhantes.
+| Camada | Pergunta | Dados | Modelo |
+|---|---|---|---|
+| Sazonal (dentro de um local) | Quanto o WUE varia ao longo do ano com o clima? | The Dalles, mensal, 3 campi | Regressão linear com temperatura e umidade (ponto de orvalho ou bulbo úmido) |
+| Nível (entre locais) | Qual o WUE médio por tecnologia de resfriamento e clima? | Cerca de 14 locais do Google, dados anuais | Regressão simples ou classes por tecnologia, validação deixando um local de fora |
 
-Padronização dos registros.
+O WUE de um cenário é o nível da tecnologia escolhida combinado com o fator sazonal do clima do local.
 
-Coleta ou aproveitamento documentado de respostas das configurações avaliadas.
+## Escada de sete perguntas
 
-Avaliação da qualidade por critérios explícitos.
+1. Quanta água um data center consome?
+2. Quanto isso pesa na água da cidade?
+3. O que faz o consumo variar (clima)?
+4. Quanta água por unidade de energia (WUE)?
+5. A cidade suporta o crescimento?
+6. Quanto consumiria o data center de Eldorado do Sul?
+7. O que a cidade precisa saber antes de aprovar?
 
-Construção dos rótulos utilizados no treinamento.
+Os degraus 3, 4 e 5 usam ML. Os demais combinam dados medidos, análise descritiva e cenários.
 
-Separação dos conjuntos de treino, validação e teste.
+## Dados
 
-Cada demanda será associada aos resultados das configurações avaliadas. Registros sem informação suficiente para estabelecer qualidade ou custo serão identificados e tratados separadamente.
+| Fonte | Uso |
+|---|---|
+| Hidrômetros da prefeitura de The Dalles (2017–2026, mensal) | Alvo: água por campus |
+| Captação da cidade, OWRD (1988–2025, mensal) | Peso do data center na cidade |
+| Clima de The Dalles, NOAA (2017–2026, mensal) | Entradas do modelo |
+| Capacidade em MW e chips, Epoch AI | Normalização por energia |
+| Relatório ambiental do Google (anual, por local) | Camada entre locais |
+| Plano diretor e WMCP de The Dalles | Capacidade do sistema de água |
+| ALRS, FEPAM, SNIS, Corsan, INMET | Cenários de Eldorado do Sul (a buscar) |
 
-**Definição do alvo**
-Resultado experimental	Tratamento
-A atende aos critérios e tem menor custo	Econômica suficiente
-A não atende e B atende	Referência necessária
-Nenhuma atende	Caso não atendido
-Avaliação inconclusiva	Revisão antes do treinamento
-O treinamento inicial utilizará os casos com rótulos definidos. Casos não atendidos e inconclusivos serão preservados para documentação e análise das limitações.
+### Refinamento feito pela equipe
 
-**Modelo de Machine Learning**
-A abordagem inicial será:
+- 2.189 leituras de 34 medidores agrupadas em 3 campi pelo endereço (original, Taylor Lake e campus novo).
+- Cada leitura distribuída pelos dias que cobre e somada por mês do calendário.
+- Validação dos totais anuais contra a imprensa (2024: 439 contra 434 milhões de galões) e dos poços do estado contra a auditoria da cidade.
 
-Representação textual com TF-IDF.
+### Dataset
 
-Classificador de regressão logística.
+315 linhas (105 meses × 3 campi, nov/2017 a jul/2026), 16 colunas em 5 blocos:
 
-Comparação com baselines sem aprendizado.
+- Identificação: mês, ano, campus, início de operação.
+- Alvo: água por dia no mês; litros por kWh (WUE aproximado).
+- Entradas: mês do ano, meses desde a abertura, capacidade em MW.
+- Clima: temperatura, umidade, dias quentes, chuva (e ponto de orvalho ou bulbo úmido derivado).
+- Contexto: captação da cidade no mês.
 
-Somente informações disponíveis antes da execução poderão ser utilizadas como características de entrada. Respostas, consumo real de saída e avaliações de qualidade serão utilizados na construção dos rótulos e na avaliação, não como entrada da recomendação antecipada.
+## Modelo de ML e avaliação
 
-**Avaliação**
-O modelo será comparado com:
+1. **Linha de base (sem ML):** média do mesmo mês nos anos anteriores.
+2. **Regressão linear:** modelo principal; cada coeficiente mostra o peso de uma variável.
+3. **Random Forest:** comparação; capta efeitos não lineares, mas não extrapola além dos valores vistos no treino. Não gera os cenários de Eldorado.
 
-Sempre escolher a configuração econômica.
+Avaliação:
 
-Sempre escolher a configuração de referência.
+- Divisão no tempo: treino até 2023, teste em 2024–2025.
+- Validação entre campi: deixar um campus de fora, incluindo o River Rd, que é o único de IA confirmada.
+- Métricas: MAE, MAPE e ganho sobre a linha de base. O modelo só vale se superar a linha de base.
+- Intervalos de incerteza, porque os meses de um mesmo campus são autocorrelacionados.
+- Meta técnica: MAPE ≤ 15% em campus não visto, com MAE melhor que a linha de base.
 
-Uma regra simples previamente definida.
+Segundo uso do modelo (contrafactual): treinado só com o período anterior ao campus novo, ele prevê 2025 como se o campus não existisse. A diferença entre o real e o previsto estima o efeito da expansão.
 
-As métricas incluirão:
+## Cenários para Eldorado do Sul
 
-Precisão, recall, F1 e matriz de confusão.
+Os cenários **não são previsões validadas do modelo**: o modelo foi treinado em The Dalles, e a tecnologia de resfriamento de Eldorado ainda não é pública. Os resultados saem em faixas, com premissas declaradas.
 
-Taxa de recomendações econômicas inadequadas.
+| Cenário | Resfriamento | Referência de WUE | Observação |
+|---|---|---|---|
+| Fechado | Circuito fechado ou ar | Próximo de zero (cerca de 0,02 L/kWh em locais resfriados a ar) | A Scala divulga WUE zero com resfriamento a ar; é uma promessa a verificar |
+| Híbrido | Água só nos dias quentes | A definir com os dados dos locais do Google | Usa o clima mensal de Eldorado (INMET) |
+| Aberto | Evaporativo, como The Dalles | Cerca de 1 L/kWh (0,6 a 2,1 no campus River Rd, do inverno ao verão) | Extrapolação de clima seco para clima úmido |
 
-Taxa de respostas aceitáveis da política de recomendação.
+Cada cenário é calculado por fase de capacidade, e o consumo de pico é comparado com a folga do sistema de abastecimento. A decisão sobre os cenários finais é até 8/12.
 
-Economia de custo em relação à configuração de referência.
+## Indicadores
 
-Consumo de tokens observado no experimento.
+- **Impacto na cidade:** participação do data center na água captada; consumo do resto da cidade, sem o data center.
+- **Eficiência hídrica:** litros por kWh, por mês e por local; diferença entre resfriamento a água e a ar.
+- **Avaliação do modelo:** MAE e MAPE do WUE e do consumo; ganho sobre a linha de base; efeito estimado de +1 °C.
+- **Cenários:** faixa de consumo de Eldorado por tecnologia e fase; equivalente em consumo da população local.
 
-Os resultados serão apresentados para o domínio, idioma e configurações efetivamente avaliados.
+## Limitações
 
-**Sustentabilidade**
-O projeto investiga o uso mais eficiente de recursos computacionais associados à IA.
+- Há um único caso medido (The Dalles). Os dados dos outros locais do Google são anuais.
+- O MW é estimado por satélite, supondo carga total, e só existe para o campus novo (cerca de 18 meses). Se o MW representar a instalação inteira e não a carga de TI, o WUE aproximado tende a ser subestimado **[verificar]**.
+- Os medidores podem incluir usos de água que não são de resfriamento **[verificar]**.
+- A captação da cidade inclui reservatório e aquífero e não equivale a consumo; a participação do data center é um piso.
+- Os resultados indicam associação, não causalidade.
+- A água indireta da geração de eletricidade fica fora do escopo.
+- Participação e crescimento devem indicar a base de cálculo (captação ou consumo) e o período (ano civil ou hídrico).
 
-Tokens e custos serão analisados diretamente a partir dos registros disponíveis. Energia, água e emissões poderão ser estimadas com metodologia documentada, quando houver suporte para as configurações utilizadas.
+## Cronograma e pontos de parada
 
-Esses indicadores ambientais não representam medições diretas dos servidores. Não será assumida uma relação proporcional universal entre redução de tokens e redução de impacto ambiental.
+| Etapa | Prazo | Ponto de parada |
+|---|---|---|
+| Degraus 1 e 2: ajustes | até 2/12 | |
+| Degrau 3: pipeline do modelo (clima, alvo, linha de base) | 30/11 a 6/12 | Mínimo garantido |
+| Degrau 4: WUE e camada entre locais | 4 a 9/12 | |
+| Degrau 5: capacidade da cidade | 6 a 11/12 | Projeto sólido |
+| Degrau 6: cenários de Eldorado | 9 a 13/12 | |
+| Degrau 7: síntese | 12 a 14/12 | Projeto completo |
+| Entrega e ensaio | 14 a 18/12 | |
 
-**Estado atual da implementação**
-O repositório contém um coletor experimental para comparar prompts originais e otimizados enviados ao Gemini.
+Plano B:
 
-Esse coletor será adaptado para executar a mesma demanda nas configurações candidatas e registrar os resultados necessários ao treinamento do recomendador.
+- Licenciamento de Eldorado indisponível: apresentar três cenários, sem escolher um.
+- Plano 2025 da cidade não encontrado: usar as premissas de 2020, declaradas.
+- Eldorado não fechar: apresentar até o Degrau 5, com Eldorado em cenários abertos.
 
-O treinamento do classificador, a política de recomendação e a interface fazem parte das próximas entregas.
+## Estado atual
 
-**Fora do escopo obrigatório**
-Reescrita automática de prompts.
+- [x] Fontes oficiais identificadas.
+- [x] Dataset v0: 315 linhas.
+- [ ] Clima preenchido nos 105 meses, com umidade ou ponto de orvalho.
+- [ ] Alvo WUE aproximado definido e validado.
+- [ ] Linha de base, regressão linear e Random Forest treinados.
+- [ ] Camada entre locais (cerca de 14 locais do Google).
+- [ ] Cenários de Eldorado do Sul.
+- [ ] Síntese e checklist para licenciamento.
 
-Tradução automática.
+## Histórico: TokenWise
 
-Comparação de todos os modelos disponíveis.
+O repositório contém a exploração anterior do grupo, o TokenWise: um recomendador de modelo de IA mais econômico. Ele foi interrompido por prazo, sem falha conceitual identificada. Os arquivos e as instruções de coleta estão preservados em `docs/TOKENWISE.md`. **[mover o conteúdo do README anterior]**
 
-Aprendizado contínuo automático.
+## Perguntas em aberto para os mentores
 
-Gateway empresarial.
+1. O alvo WUE de site, com água indireta como limitação, atende à pergunta de viabilidade?
+2. Regressão linear com linha de base e comparação com Random Forest atende ao requisito de ML?
+3. Se Eldorado não fechar, apresentar até o Degrau 5 é aceitável?
 
-Medição direta de água ou energia dos provedores.
+## Referências
 
-**Entrega**
-Apresentação do MVP em 18 de dezembro de 2026, incluindo dataset refinado, pipeline de treinamento, modelo avaliado, interface demonstrativa e documentação das limitações.
-
-## Configuração
-
-```bash
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-### Chave gratuita do Gemini
-
-1. Acesse [Google AI Studio](https://aistudio.google.com/apikey) e faça login com uma conta Google.
-2. Clique em **Create API key** e copie a chave.
-3. Copie `.env.example` para `.env` e cole a chave:
-
-```bash
-cp .env.example .env
-# edite o .env: GEMINI_API_KEY=sua_chave
-```
-
-### Complexidade heurística de prompts
-
-O coletor calcula `complexidade_prompt` localmente antes de enviar cada
-solicitação ao Gemini; essa análise não faz chamadas adicionais à API. Cada
-registro inclui pontuação de 0 a 100, nível, métricas estruturais, indicadores
-de tarefa e `metodo: "heuristico"`. A classificação é uma estimativa textual,
-não uma avaliação semântica definitiva.
-
-Os pesos padrão ficam em `PESOS_COMPLEXIDADE` e as escalas das métricas em
-`ESCALAS_CONTAGEM`, no módulo `prompt_complexity.py`. Os pesos totalizam 100:
-
-| Critério | Peso |
-|---|---:|
-| Quantidade de palavras | 6 |
-| Quantidade de caracteres | 2 |
-| Quantidade de frases | 3 |
-| Quantidade de perguntas | 3 |
-| Instruções identificadas | 12 |
-| Requisitos/restrições identificados | 14 |
-| Etapas identificadas | 12 |
-| Objetivos diferentes identificados | 10 |
-| Raciocínio lógico | 8 |
-| Cálculo matemático | 8 |
-| Conhecimento técnico | 7 |
-| Múltiplas etapas | 5 |
-| Regras/restrições | 5 |
-| Análise/transformação de dados | 5 |
-
-Cada contagem contribui proporcionalmente ao seu peso, com limite definido por
-sua escala (100 palavras, 600 caracteres, 6 frases, 3 perguntas, 6 instruções,
-5 requisitos, 5 etapas e 4 objetivos). Indicadores booleanos adicionam o peso
-completo quando detectados. O score é limitado a 100 e arredondado. Os limites
-configuráveis em `LIMITES_NIVEIS` são: baixa até 20, moderada até 39, alta até
-69 e muito alta acima de 69. Comprimento tem peso combinado de apenas 8 pontos,
-para que o conteúdo e as exigências também influenciem a estimativa.
-
-O `.env` já está no `.gitignore`. Nunca versione a chave.
-
-### Entrada CSV e exportação JSON/CSV
-
-O [eco-gemini.py](eco-gemini.py) usa por padrão
-`meus_prompts_traduzidos.csv`, com as colunas `id,tarefa,prompt_original,prompt_otimizado`.
-No modo padrão `--versoes ambos`, cada linha gera um registro para a versão
-original e outro para a otimizada. Use `--versoes original` ou
-`--versoes otimizado` para coletar somente uma versão. Use `--limite 5` para
-processar somente as primeiras cinco linhas durante testes.
-
-```bash
-python eco-gemini.py --limite 5
-python eco-gemini.py --versoes otimizado
-python eco-gemini.py --entrada meu_arquivo.csv --saida-json resultado.json --saida-csv resultado.csv
-```
-
-O coletor retoma a execução: pares `id + versão` já presentes no JSON não são
-enviados novamente.
-
-O coletor salva o mesmo resultado em duas formas:
-
-- `dataset_gemini.json`: uma lista de registros completos, com objetos aninhados.
-- `dataset_gemini.csv`: formato tabular simples, com aproximadamente 61 colunas fixas,
-  uma linha por execução e nomes legíveis. O JSON continua contendo os detalhes
-  completos; o CSV inclui os campos principais e os valores EcoLogits totais.
-
-Os campos incluem modelo, resposta, status, duração, classificação, complexidade,
-tokens de entrada, saída visível, raciocínio, cache e total cobrado, além dos
-valores detalhados de `usage_metadata` disponíveis no SDK. Também registra o
-custo equivalente em USD, usando a tabela configurada em
-`PRECOS_USD_POR_MILHAO` no próprio coletor:
-
-- `gemini-3.5-flash-lite`: entrada US$ 0,30 / saída US$ 2,50 por milhão.
-- `gemini-3.6-flash`: entrada US$ 0,75 / saída US$ 3,75 por milhão.
-
-Os preços representam uma estimativa equivalente ao plano pago. Não significa
-que uma chave gratuita foi cobrada. Tokens de raciocínio são somados aos tokens
-de saída no cálculo, conforme o piloto; os detalhes podem variar conforme a
-versão do SDK ou modelo retornado.
-
-## Execução
-
-```bash
-python gerar_dataset_tokenwise.py
-# ou, com arquivos e modelo específicos:
-python gerar_dataset_tokenwise.py --entrada meus_prompts.csv --saida dataset_tokenwise.csv --modelo gemini-2.5-flash
-```
-
-- **Entrada**: CSV com as colunas `id, tarefa, prompt_original, prompt_otimizado` (veja `prompts_entrada_exemplo.csv`).
-- **Saída**: `dataset_tokenwise.csv`, com métricas de cada versão (`*_original`, `*_otimizado`) e as colunas calculadas `pct_reducao_tokens_*`, `economia_*` e `pct_economia_*`.
-- **Retomada**: cada linha é gravada assim que o par é concluído. Se o processo cair (ou você apertar Ctrl+C), rode o mesmo comando e os `id` já salvos são pulados. Pares que falharam não são gravados e são tentados de novo.
-- **Limites do plano gratuito**: há uma pausa entre chamadas (`--pausa` ou `SLEEP_ENTRE_CHAMADAS`, padrão 4,5 s) e retry com backoff em caso de erro/limite de taxa.
-
-## Observações
-
-- Os valores do EcoLogits são **estimativas** (podem vir como intervalo; o script usa o ponto médio). Se alguma coluna ambiental vier vazia, o modelo escolhido pode não ter dados no EcoLogits ou a sua versão pode expor campos diferentes: atualize com `pip install -U ecologits`.
-- Em modelos com "thinking" (ex.: Gemini 2.5), os tokens de raciocínio são somados aos tokens de saída.
-- A mesma resposta pode variar entre execuções; para análises robustas, considere repetir as medições.
-- `openai` está no `requirements.txt` por pedido, mas ainda não é usado pelo script.
+- [Prefeitura de The Dalles: Google data centers e leituras de hidrômetros](https://www.thedalles.gov/business/google_data_centers/)
+- [OPB (2026): As Google's water demands grow, The Dalles aims to pull more from Mount Hood forest](https://www.opb.org/article/2026/01/15/as-googles-water-demands-grow-the-dalles-aims-to-pull-more-from-mount-hood-forest/)
+- [Epoch AI: Frontier AI Data Centers](https://epoch.ai/data/ai-data-centers)
+- [OWRD: Water Use Reports, City of The Dalles](https://apps.wrd.state.or.us/apps/wr/wateruse_report)
+- [NOAA NCEI: clima mensal, estação USW00024219 (The Dalles)](https://www.ncei.noaa.gov)
+- [Lei et al. (2025), Resources, Conservation and Recycling 219](https://doi.org/10.1016/j.resconrec.2025.108310)
+- [ISO/IEC 30134-9:2022: Water usage effectiveness (WUE)](https://www.iso.org/standard/77692.html)
+- [Scala Data Centers](https://scaladatacenters.com/data-centers/)
